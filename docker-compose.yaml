@@ -1,0 +1,8 @@
+services:
+
+  sitespeed:
+    image: sitespeedio/sitespeed.io:38.3.0
+    volumes:
+      - ./sitespeed/results:/sitespeed.io
+      - ./sitespeed/scripts:/tests
+    entrypoint: ""

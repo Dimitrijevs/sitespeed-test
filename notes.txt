@@ -1,0 +1,108 @@
+1. --spa
+If you are testing a SPA it's important to add the --spa switch
+sitespeed.io react.mjs --multi --spa --video --visualMetrics
+
+2. commands.navigate()
+You can navigate to a URL without measuring it.
+await commands.navigate('https://www.sitespeed.io');
+
+3. cache.clear();, cache.clearKeepCookies();
+You can clear the browser cache from your script
+await commands.cache.clear();
+await commands.cache.clearKeepCookies();
+
+4. markAsFailure();
+You can mark your test as a failure
+await commands.markAsFailure('My test failed');
+process.exitCode = 1;
+
+5. commands.screenshot.take();
+Take a screenshot. The image is stored in the screenshot directory for the URL you are testing. 
+This can be super helpful to use in a catch block if something fails
+try {
+    // Doing something that fails
+  } catch(error) {
+    await commands.screenshot.take('my-failure');
+  }
+
+6. log.info();
+The easist way know what's going on is log to the browsertime/sitespeed.io log
+export default async function (context, commands) {
+  context.log.info('Logging at the info level');
+  context.log.error('Oh no it is an error!');
+ }
+
+7. Measure multiple pages and start white
+Sometimes recording a video and measuring multiple pages you will see 
+that the layout is kept in the browser until the first paint of the new page. 
+You can hack that by removing the current body and set the background color to white.
+export default async function (context, commands) {
+    await commands.measure.start('https://www.sitespeed.io');
+    await commands.js.run('document.body.innerHTML = ""; document.body.style.backgroundColor = "white";');
+    await commands.measure.start('https://www.sitespeed.io/examples/');
+    await commands.js.run('document.body.innerHTML = ""; document.body.style.backgroundColor = "white";');
+    return commands.measure.start('https://www.sitespeed.io/documentation/');
+};
+
+8. Measuring Interaction to next point - INP
+ns. It tracks the delay between when a user clicks/taps something and when they see the visual response.
+await commands.measure.start();  // 🟢 ALL performance recording starts here (including future INP)
+
+await commands.navigate('https://example.com');
+
+await commands.action.getActions().click(element).perform();  // 🔥 INP measurement happens here
+// ↑ The click triggers the interaction
+// ↑ Browser automatically measures: click → processing → next paint
+// ↑ INP timing is COMPLETE at this point (stored in browser's memory)
+
+await commands.wait.byTime(2000);  // Just waiting, no measurement happening
+
+return commands.measure.stop();  // 🟢 Collects the already-measured INP data
+
+9. Chrome Devtools Protocol (CDP) - Send and get something back
+export default async function (context, commands) {
+  await commands.measure.start('https://www.sitespeed.io');
+  const domCounters = await commands.cdp.sendAndGet('Memory.getDOMCounters');
+  context.log.info('Memory.getDOMCounters %j', domCounters);
+ }
+
+10. Include the script in the HTML result
+--html.showScript
+
+11. Using setUp and tearDown in the same script
+// Function that runs BEFORE the main test
+// Use this to prepare things like logging in, setting cookies, etc.
+async function setUp(context, commands) {
+  // do some useful set up
+  // Examples: login to website, clear cache, set up test data
+}
+
+// This is your main performance test function
+// This is where you measure the actual page performance
+async function perfTest(context, commands) {
+  // add your own code here
+  // Examples: navigate to pages, click buttons, measure load times
+}
+
+// Function that runs AFTER the main test
+// Use this to clean up anything you set up earlier
+async function tearDown(context, commands) {
+  // do some cleanup here  
+  // Examples: logout, delete test data, reset browser state
+}
+
+// Export all three functions so sitespeed.io can use them
+// sitespeed.io will automatically run setUp → test → tearDown in that order
+module.exports = {
+  setUp: setUp,      // Runs first
+  tearDown: tearDown, // Runs last  
+  test: perfTest     // Runs in the middle (this is your main test)
+};
+
+12. getAction();
+// Example of using the actions builder to perform a drag-and-drop operation:
+const elementToDrag = await commands.element.getByCss('.draggable');
+const dropTarget = await commands.element.getByCss('.drop-target');
+await commands.action.getAction()
+  .dragAndDrop(elementToDrag, dropTarget)
+  .perform();
